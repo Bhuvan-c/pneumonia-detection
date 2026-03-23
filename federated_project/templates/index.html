@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Federated Pneumonia Detection</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-slate-50 min-h-screen font-sans text-slate-800">
+
+    <nav class="bg-blue-600 text-white shadow-lg">
+        <div class="max-w-6xl mx-auto px-4">
+            <div class="flex justify-between items-center py-4">
+                <div class="flex items-center space-x-2">
+                    <i class="fa-solid fa-lungs-virus text-2xl"></i>
+                    <span class="font-bold text-xl">Fed-XNet</span>
+                </div>
+                <div class="space-x-4">
+                    <button onclick="switchTab('predict')" class="hover:text-blue-200 font-medium">Prediction</button>
+                    <button onclick="switchTab('contribute')" class="hover:text-blue-200 font-medium">Contribute Data</button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="max-w-4xl mx-auto mt-10 p-6">
+        
+        <div id="predict-tab" class="bg-white rounded-xl shadow-md p-8">
+            <h2 class="text-2xl font-bold mb-6 flex items-center">
+                <i class="fa-solid fa-user-doctor mr-3 text-blue-600"></i>Patient X-Ray Prediction
+            </h2>
+            
+            <div class="border-2 border-dashed border-slate-300 rounded-lg p-10 text-center hover:bg-slate-50 transition" id="drop-area">
+                <input type="file" id="predict-file" class="hidden" accept="image/*">
+                <label for="predict-file" class="cursor-pointer flex flex-col items-center">
+                    <i class="fa-solid fa-cloud-arrow-up text-4xl text-slate-400 mb-3"></i>
+                    <span class="text-slate-600 font-medium">Click to upload X-Ray</span>
+                    <span class="text-slate-400 text-sm mt-1">Supported: PNG, JPEG, JPG</span>
+                </label>
+                <div id="predict-filename" class="mt-4 text-blue-600 font-semibold hidden"></div>
+            </div>
+
+            <div class="mt-6 flex space-x-4">
+                <button onclick="predict('api/predict')" class="flex-1 bg-slate-200 text-slate-700 py-3 rounded-lg font-semibold hover:bg-slate-300 transition">
+                    Local Model
+                </button>
+                <button onclick="predict('api/predict_fed')" class="flex-1 bg-blue-600 text-white py-3 rounded-lg font-semibold hover:bg-blue-700 shadow-md transition">
+                    Federated Model (Global)
+                </button>
+            </div>
+
+            <div id="result-container" class="mt-8 hidden animate-fade-in">
+                <div class="p-4 rounded-lg border-l-4 flex items-start" id="result-box">
+                    <div class="flex-1">
+                        <h3 class="text-lg font-bold" id="result-label"></h3>
+                        <p class="text-sm mt-1" id="result-conf"></p>
+                        <p class="text-xs text-slate-500 mt-2" id="result-note"></p>
+                    </div>
+                    <div id="result-icon" class="text-3xl ml-4"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="contribute-tab" class="hidden bg-white rounded-xl shadow-md p-8">
+            <h2 class="text-2xl font-bold mb-6 flex items-center">
+                <i class="fa-solid fa-hospital mr-3 text-green-600"></i>Hospital Node Training
+            </h2>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                <div>
+                    <label class="block text-sm font-semibold text-slate-600 mb-2">Hospital ID</label>
+                    <input type="text" id="hospital-id" value="client_new" class="w-full p-3 border rounded-lg focus:ring-2 focus:ring-green-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-slate-600 mb-2">Data Type</label>
+                    <select id="data-type" class="w-full p-3 border rounded-lg" onchange="toggleLabelInput()">
+                        <option value="image">Single Image</option>
+                        <option value="archive">Bulk ZIP Archive</option>
+                    </select>
+                </div>
+            </div>
+
+            <div id="label-input-group" class="mb-6">
+                <label class="block text-sm font-semibold text-slate-600 mb-2">Diagnosis Label</label>
+                <select id="image-label" class="w-full p-3 border rounded-lg">
+                    <option value="NORMAL">Normal</option>
+                    <option value="PNEUMONIA">Pneumonia</option>
+                </select>
+            </div>
+
+            <div class="border-2 border-dashed border-green-200 rounded-lg p-8 text-center bg-green-50/30 mb-6">
+                <input type="file" id="train-file" class="hidden">
+                <label for="train-file" class="cursor-pointer block">
+                    <span class="text-green-700 font-medium hover:underline">Select File for Training</span>
+                </label>
+                <div id="train-filename" class="mt-2 text-sm text-slate-600"></div>
+            </div>
+
+            <!-- <div class="flex items-center justify-between bg-slate-50 p-4 rounded-lg mb-6 border"> 
+                <div> 
+                    <h4 class="font-bold text-slate-700">Trigger Training</h4>
+                    <p class="text-xs text-slate-500">Start Training immediately after upload</p>
+                </div>
+                <label class="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" id="trigger-sim" class="sr-only peer">
+                    <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-green-600"></div>
+                </label>
+            </div> -->
+
+            <button onclick="uploadData()" class="w-full bg-green-600 text-white py-3 rounded-lg font-bold hover:bg-green-700 transition shadow-md">
+                Upload & Train
+            </button>
+            
+            <div id="upload-status" class="mt-4 text-center text-sm font-medium hidden"></div>
+        </div>
+
+    </div>
+
+    <script>
+        // Tab Switching Logic
+        function switchTab(tab) {
+            document.getElementById('predict-tab').classList.add('hidden');
+            document.getElementById('contribute-tab').classList.add('hidden');
+            document.getElementById(tab + '-tab').classList.remove('hidden');
+        }
+
+        // File Selection Display Logic
+        document.getElementById('predict-file').addEventListener('change', function(e) {
+            if(e.target.files[0]) document.getElementById('predict-filename').innerText = e.target.files[0].name;
+            document.getElementById('predict-filename').classList.remove('hidden');
+        });
+
+        document.getElementById('train-file').addEventListener('change', function(e) {
+            if(e.target.files[0]) document.getElementById('train-filename').innerText = e.target.files[0].name;
+        });
+
+        // Hide Label Input if ZIP is selected
+        function toggleLabelInput() {
+            const type = document.getElementById('data-type').value;
+            const group = document.getElementById('label-input-group');
+            group.style.display = type === 'archive' ? 'none' : 'block';
+        }
+
+        // PREDICTION FUNCTION
+        async function predict(endpoint) {
+            const fileInput = document.getElementById('predict-file');
+            const file = fileInput.files[0];
+            
+            if (!file) {
+                alert("Please select an X-Ray image first.");
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('image', file);
+
+            const resultContainer = document.getElementById('result-container');
+            resultContainer.classList.add('hidden'); // Reset UI
+
+            try {
+                const response = await fetch(endpoint, {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const data = await response.json();
+                
+                if (data.error) throw new Error(data.error);
+
+                // Update UI
+                const box = document.getElementById('result-box');
+                const label = document.getElementById('result-label');
+                const conf = document.getElementById('result-conf');
+                const note = document.getElementById('result-note');
+                const icon = document.getElementById('result-icon');
+
+                const isPneumonia = data.label === 'PNEUMONIA' || data.is_pneumonia;
+                
+                // Styling based on result
+                if (isPneumonia) {
+                    box.className = "p-4 rounded-lg border-l-4 flex items-start bg-red-50 border-red-500 text-red-800";
+                    icon.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i>';
+                } else {
+                    box.className = "p-4 rounded-lg border-l-4 flex items-start bg-green-50 border-green-500 text-green-800";
+                    icon.innerHTML = '<i class="fa-solid fa-circle-check"></i>';
+                }
+
+                label.innerText = `Prediction: ${data.label}`;
+                // conf.innerText = `Confidence: ${(data.confidence * 100).toFixed(2)}%`;
+                note.innerText = `Source: ${data.note}`;
+                
+                resultContainer.classList.remove('hidden');
+
+            } catch (err) {
+                alert("Error: " + err.message);
+            }
+        }
+
+        // UPLOAD & TRAIN FUNCTION
+        async function uploadData() {
+            const hospitalId = document.getElementById('hospital-id').value;
+            const dataType = document.getElementById('data-type').value;
+            const label = document.getElementById('image-label').value;
+            const fileInput = document.getElementById('train-file');
+            const triggerSim = document.getElementById('trigger-sim'); 
+
+            if (!fileInput.files[0]) {
+                alert("Please select a file to upload.");
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('hospital_id', hospitalId);
+            formData.append('start_training', '1'); 
+
+            if (dataType === 'archive') {
+                formData.append('archive', fileInput.files[0]);
+            } else {
+                formData.append('image', fileInput.files[0]);
+                formData.append('label', label);
+            }
+
+            // UI: Show uploading state
+            const statusDiv = document.getElementById('upload-status');
+            statusDiv.innerText = "Uploading data...";
+            statusDiv.className = "mt-4 text-center text-sm font-medium text-blue-600 block";
+            statusDiv.classList.remove('hidden');
+
+            try {
+                // 1. Send the initial Upload/Train Request
+                const response = await fetch('/api/train_hospital', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const data = await response.json();
+                
+                if (data.error) throw new Error(data.error);
+
+                // 2. Alert the user (Immediate response)
+                alert(data.message); 
+
+                // 3. If training was triggered, start the Polling Loop
+                if (data.training_job) {
+                    
+                    // Update UI to show training is in progress
+                    statusDiv.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i> 🚀 Training in progress... Please wait.';
+                    statusDiv.className = "mt-4 text-center text-sm font-bold text-blue-700 block p-3 bg-blue-50 rounded";
+
+                    // Start Polling every 8 seconds
+                    let pollInterval = setInterval(async () => {
+                        try {
+                            const res = await fetch('/api/training_status');
+                            const statusData = await res.json();
+                            
+                            // Update text with current backend message if needed
+                            // statusDiv.innerText = "Status: " + statusData.message;
+
+                            if (statusData.status === 'completed') {
+                                clearInterval(pollInterval);
+                                alert("✅ " + statusData.message);
+                                window.location.reload(); // Refresh to reset state
+                            } 
+                            else if (statusData.status === 'error') {
+                                clearInterval(pollInterval);
+                                alert("❌ Error: " + statusData.message);
+                                statusDiv.innerText = "❌ Training Failed.";
+                                statusDiv.className = "mt-4 text-center text-sm font-medium text-red-600 block";
+                            }
+                        } catch (pollErr) {
+                            console.error("Polling error:", pollErr);
+                        }
+                    }, 8000);
+
+                } else {
+                    // If just an upload (no training), just show success
+                    statusDiv.innerText = "✅ Upload Complete (Training not triggered)";
+                    statusDiv.className = "mt-4 text-center text-sm font-medium text-green-600 block";
+                }
+
+            } catch (err) {
+                statusDiv.innerText = "❌ Error: " + err.message;
+                statusDiv.className = "mt-4 text-center text-sm font-medium text-red-600 block";
+            }
+        }
+    </script>
+</body>
+</html>
